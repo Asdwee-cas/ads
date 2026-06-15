@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  # PostgreSQL数据库
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: medical_user
+      POSTGRES_PASSWORD: medical_pass
+      POSTGRES_DB: medical_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # MongoDB数据库
+  mongodb:
+    image: mongo:6
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: password
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  # Redis缓存
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  # 医疗问诊API服务
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://medical_user:medical_pass@postgres:5432/medical_db
+      MONGODB_URL: mongodb://root:password@mongodb:27017
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - postgres
+      - mongodb
+      - redis
+    command: python -m src.api.main
+
+  # WebSocket服务
+  websocket:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    ports:
+      - "8001:8001"
+    environment:
+      DATABASE_URL: postgresql://medical_user:medical_pass@postgres:5432/medical_db
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - redis
+    command: python -m src.websocket.server
+
+volumes:
+  postgres_data:
+  mongo_data:
+  redis_data:
